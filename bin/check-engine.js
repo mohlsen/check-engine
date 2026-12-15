@@ -6,6 +6,7 @@ const { styleText } = require('node:util');
 const checker = require('../lib/checkSystem.js');
 const yargs = require('yargs/yargs');
 const commandLineUsage = require('command-line-usage');
+const pkg = require('../package.json');
 
 const commandLineOptions = [
     {
@@ -54,6 +55,7 @@ const commandLineOptions = [
 const usage = commandLineUsage(commandLineOptions);
 const argv = yargs(process.argv.slice(2))
     .help(false)
+    .version(pkg.version)
     .alias('v', 'version')
     .argv;
 
