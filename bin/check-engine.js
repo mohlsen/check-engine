@@ -57,6 +57,7 @@ const argv = yargs(process.argv.slice(2))
     .help(false)
     .version(pkg.version)
     .alias('v', 'version')
+    .boolean('color')
     .argv;
 
 if (argv.help || argv.h) {
@@ -76,34 +77,38 @@ const styles = {
     summaryError: ['bold', 'underline', 'red']
 };
 
-function styleSummary(styles, text) {
-    return styles.reduceRight((summary, style) => styleText(style, summary), text);
+function style(format, text) {
+    return argv.color === false ? text : styleText(format, text, { validateStream: argv.color !== true });
 }
 
-console.log(styleText(styles.info, 'Checking versions...'), '\n');
+function styleSummary(formats, text) {
+    return formats.reduceRight((summary, format) => style(format, summary), text);
+}
+
+console.log(style(styles.info, 'Checking versions...'), '\n');
 
 checker(fileToParse).then((result) => {
     // check if the process should exit prematurely
     if (result.status !== 0) {
-        console.log(styleText(styles[result.message.type], result.message.text));
+        console.log(style(styles[result.message.type], result.message.text));
         process.exit(result.status);
     }
 
     // print out results for each package
     result.packages.forEach((p) => {
-        const name = styleText('bold', p.name);
+        const name = style('bold', p.name);
         if (p.type === 'success') {
-            console.log(styleText(styles.success, `✔ ${name} was validated with ${p.expectedVersion}.`));
+            console.log(style(styles.success, `✔ ${name} was validated with ${p.expectedVersion}.`));
         }
         else if (p.type === 'warn') {
-            console.log(styleText(styles.warn, `${name} was expected, but no validator found!`));
+            console.log(style(styles.warn, `${name} was expected, but no validator found!`));
         }
         else if (p.type === 'error' && p.commandError) {
-            console.log(styleText(styles.error, `✘ Error validating ${name}: ${p.commandError}`));
+            console.log(style(styles.error, `✘ Error validating ${name}: ${p.commandError}`));
         }
         else if (p.type === 'error' && !p.commandError) {
             const detail = `✘ ${name} version is incorrect! Expected ${p.expectedVersion} but was ${p.foundVersion}.`;
-            console.log(styleText(styles.error, detail));
+            console.log(style(styles.error, detail));
         }
     });
 
