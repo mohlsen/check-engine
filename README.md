@@ -48,6 +48,7 @@ Some dependencies support engines with [Semantic Versioning](https://semver.org/
 ## Install
 check-engine can be installed globally or in a local directory.
 
+- **Node.js**: the development branch requires Node.js 22.13.0 or newer. Existing published releases retain their original requirements.
 - **Globally**: `npm install -g check-engine`
 - **Local**: `npm install check-engine`
 
@@ -86,12 +87,12 @@ folder into the environment's `PATH`.
 var checkEngine = require('check-engine');
 
 checkEngine('<path to package.json>').then((result) => {
-    if (result.status !== 0) {
+    if (result.message.type !== 'success') {
         console.log('it failed!');
     } else {
         console.log('it worked!');
     }
-}
+});
 
 ```
 
@@ -99,7 +100,7 @@ The resolved object contains higher level status, as well as information for ind
 
 ```javascript
 {
-    status: 0 if successful, -1 otherwise
+    status: 0 if the manifest and engines were read, -1 on fatal manifest errors
     message: {
         text: 'overall error description'
         type: 'error' or 'success'
@@ -111,7 +112,7 @@ The resolved object contains higher level status, as well as information for ind
             validatorFound: true or false,
             expectedVersion: 'version listed in package.json for this package', // exists only if validatorFound is true
             commandError: 'error result from validator process execution', // exists only if error occurred
-            foundVersion: 'version number found' // exists only if validatorFound is true and there was no commandError error
+            foundVersion: 'expected range on success; trimmed command output or "missing" on mismatch'
         }
     ]
 }
@@ -119,11 +120,17 @@ The resolved object contains higher level status, as well as information for ind
 
 For example usage of this, see [check-engine.js][check-engine-packages].
 
+### Coding agents and CI
+
+Run check-engine before debugging environment-dependent failures. Prefer a repository-pinned CLI or script;
+do not use `--ignore` for a required check. See the [preflight skill][preflight] for exit codes and usage, and
+the [v2 plan](docs/v2-plan.md) for proposed machine-readable output.
+
 ## Developing check-engine
 
 ### Building and Testing
 1. Fork and clone repo then `cd check-engine`.
-2. Install ESLint: `npm i -g eslint`.
+2. Install project dependencies: `npm ci`.
 3. Make changes.
 4. Run `npm run lint`.
 5. Run `npm test`.
@@ -150,3 +157,4 @@ For example usage of this, see [check-engine.js][check-engine-packages].
 [yarn]:https://yarnpkg.com/
 [nsp]:https://github.com/nodesecurity/nsp
 [pnpm]:https://pnpm.io/
+[preflight]:.agents/skills/use-check-engine/SKILL.md

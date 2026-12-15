@@ -2,10 +2,11 @@
 
 'use strict';
 
+const { styleText } = require('node:util');
 const checker = require('../lib/checkSystem.js');
-const colors = require('colors');
 const yargs = require('yargs/yargs');
 const commandLineUsage = require('command-line-usage');
+const pkg = require('../package.json');
 
 const commandLineOptions = [
     {
@@ -54,7 +55,9 @@ const commandLineOptions = [
 const usage = commandLineUsage(commandLineOptions);
 const argv = yargs(process.argv.slice(2))
     .help(false)
-    .alias('v','version')
+    .version(pkg.version)
+    .alias('v', 'version')
+    .boolean('color')
     .argv;
 
 if (argv.help || argv.h) {
@@ -65,53 +68,56 @@ if (argv.help || argv.h) {
 const ignoreValidationErrors = argv.ignore;
 const fileToParse = argv._[0];
 
-// set color theme
-colors.setTheme({
+const styles = {
     success: 'green',
     info: 'grey',
     warn: 'yellow',
     error: 'red',
-    boldWarn: ['bold', 'yellow'],
-    boldUnderlineSuccess: ['bold', 'underline', 'green'],
-    boldUnderlineError: ['bold', 'underline', 'red']
-});
+    summarySuccess: ['bold', 'underline', 'green'],
+    summaryError: ['bold', 'underline', 'red']
+};
 
-console.log('Checking versions...'.info, '\n');
+function style(format, text) {
+    return argv.color === false ? text : styleText(format, text, { validateStream: argv.color !== true });
+}
+
+function styleSummary(formats, text) {
+    return formats.reduceRight((summary, format) => style(format, summary), text);
+}
+
+console.log(style(styles.info, 'Checking versions...'), '\n');
 
 checker(fileToParse).then((result) => {
     // check if the process should exit prematurely
     if (result.status !== 0) {
-        console.log(colors[result.message.type](result.message.text));
+        console.log(style(styles[result.message.type], result.message.text));
         process.exit(result.status);
     }
 
     // print out results for each package
     result.packages.forEach((p) => {
+        const name = style('bold', p.name);
         if (p.type === 'success') {
-            console.log(('✔ ' + colors.bold(p.name) + ' was validated with ' + p.expectedVersion + '.').success);
+            console.log(style(styles.success, `✔ ${name} was validated with ${p.expectedVersion}.`));
         }
         else if (p.type === 'warn') {
-            console.log((colors.bold(p.name) + ' was expected, but no validator found!').warn);
+            console.log(style(styles.warn, `${name} was expected, but no validator found!`));
         }
         else if (p.type === 'error' && p.commandError) {
-            console.log(('✘ Error validating ' + colors.bold(p.name) + ': ' + p.commandError).error);
+            console.log(style(styles.error, `✘ Error validating ${name}: ${p.commandError}`));
         }
         else if (p.type === 'error' && !p.commandError) {
-            console.log((
-                '✘ ' + colors.bold(p.name) +
-                ' version is incorrect! Expected ' +
-                p.expectedVersion + ' but was ' + p.foundVersion + '.'
-            ).error);
+            const detail = `✘ ${name} version is incorrect! Expected ${p.expectedVersion} but was ${p.foundVersion}.`;
+            console.log(style(styles.error, detail));
         }
     });
 
     // print out a summary message
     if (result.message.type !== 'success') {
-        console.log('\n', result.message.text.boldUnderlineError);
+        console.log('\n', styleSummary(styles.summaryError, result.message.text));
 
         ignoreValidationErrors === true ? process.exit(0) : process.exit(1);
-        
     }
 
-    console.log('\n', result.message.text.boldUnderlineSuccess);
+    console.log('\n', styleSummary(styles.summarySuccess, result.message.text));
 });
